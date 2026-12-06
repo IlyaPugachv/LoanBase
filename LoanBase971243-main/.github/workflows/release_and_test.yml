@@ -1,0 +1,67 @@
+name: Create Test iOS App
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build_and_notify:
+    name: Build IPA
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Load secrets.json
+        env:
+          GH_PAT: ${{ secrets.GH_PAT }}
+          MATCH_DEPLOY_KEY: ${{ secrets.MATCH_DEPLOY_KEY }}
+        run: ./.github/scripts/load-secrets.sh
+
+      - name: Add MATCH_DEPLOY_KEY to ssh-agent
+        if: env.MATCH_DEPLOY_KEY != ''
+        run: |
+          eval "$(ssh-agent -s)"
+          mkdir -p ~/.ssh
+          printf '%s' "$MATCH_DEPLOY_KEY" | sed 's/\\n/\n/g' > ~/.ssh/match_deploy_key
+          chmod 600 ~/.ssh/match_deploy_key
+          ssh-add ~/.ssh/match_deploy_key
+          cat > ~/.ssh/config <<'EOF'
+          Host github.com
+            HostName ssh.github.com
+            Port 443
+            IdentityFile ~/.ssh/match_deploy_key
+            IdentitiesOnly yes
+            StrictHostKeyChecking no
+          EOF
+          chmod 600 ~/.ssh/config
+          echo "GIT_SSH_COMMAND=ssh -i ~/.ssh/match_deploy_key -o StrictHostKeyChecking=no" >> $GITHUB_ENV
+
+      - name: Setup Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: 3.2
+          bundler-cache: true
+
+      - name: Fix File Permissions and Run fastlane
+        run: |
+          find "$IOS_BUILD_PATH" -type f -name "*.sh" -exec chmod +x {} \;
+          for attempt in 1 2 3; do
+            echo "fastlane attempt $attempt/3"
+            bundle exec fastlane ios create_test_build && break
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sleep 10
+          done
+        env:
+          FASTLANE_SKIP_CONFIRMATION: "true"
+          FASTLANE_XCODEBUILD_SETTINGS_TIMEOUT: "60"
+          FASTLANE_XCODEBUILD_SETTINGS_RETRIES: "10"
+          FASTLANE_SKIP_UPDATE_CHECK: "true"
+
+      - name: Upload IPA as Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-build
+          path: ./build/*.ipa

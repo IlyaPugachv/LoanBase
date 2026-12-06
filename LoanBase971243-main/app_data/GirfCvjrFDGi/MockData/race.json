@@ -1,0 +1,27 @@
+{
+  "periods": [
+    {
+      "id": "week",
+      "title": "Week",
+      "days": [
+        {"id": "mon", "label": "Mon", "spent": 62.0, "ghost": 70.0},
+        {"id": "tue", "label": "Tue", "spent": 58.0, "ghost": 64.0},
+        {"id": "wed", "label": "Wed", "spent": 54.0, "ghost": 60.0},
+        {"id": "thu", "label": "Thu", "spent": 68.0, "ghost": 62.0},
+        {"id": "fri", "label": "Fri", "spent": 70.0, "ghost": 68.0},
+        {"id": "sat", "label": "Sat", "spent": 56.0, "ghost": 61.0},
+        {"id": "sun", "label": "Sun", "spent": 44.0, "ghost": 70.0}
+      ]
+    },
+    {
+      "id": "month",
+      "title": "Month",
+      "days": [
+        {"id": "w1", "label": "W1", "spent": 320.0, "ghost": 340.0},
+        {"id": "w2", "label": "W2", "spent": 298.0, "ghost": 315.0},
+        {"id": "w3", "label": "W3", "spent": 355.0, "ghost": 330.0},
+        {"id": "w4", "label": "W4", "spent": 280.0, "ghost": 360.0}
+      ]
+    }
+  ]
+}

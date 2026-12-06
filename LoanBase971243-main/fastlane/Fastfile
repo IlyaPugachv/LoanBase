@@ -1,0 +1,316 @@
+require File.expand_path("secrets_loader", __dir__)
+
+org, repo = (ENV["GITHUB_REPOSITORY"] || "").split("/")
+
+match_repo_env = ENV["MATCH_REPOSITORY"].to_s
+if match_repo_env.include?("/")
+  match_org, match_repo = match_repo_env.split("/", 2)
+else
+  match_org = org
+  match_repo = match_repo_env
+end
+
+require "json"
+
+def match_repo_url(match_org, match_repo)
+  return ENV["MATCH_GIT_URL"] unless ENV["MATCH_GIT_URL"].to_s.empty?
+  UI.user_error!("MATCH_REPOSITORY must be provided in 'org/repo' format") if [match_org, match_repo].any? { |value| value.to_s.empty? }
+
+  # Prefer HTTPS with GH_PAT to avoid SSH issues unless a deploy key is explicitly provided.
+  if ENV["MATCH_DEPLOY_KEY"].to_s.empty?
+    if ENV["GH_PAT"].to_s.empty?
+      UI.user_error!("GH_PAT is required when MATCH_DEPLOY_KEY is not provided")
+    end
+    "https://#{ENV['GH_PAT']}@github.com/#{match_org}/#{match_repo}.git"
+  else
+    "git@github.com:#{match_org}/#{match_repo}.git"
+  end
+end
+
+def delete_existing_match_deploy_keys(match_org, match_repo)
+  return if ENV["GH_PAT"].to_s.empty?
+  repo = "#{match_org}/#{match_repo}"
+  keys_json = sh("curl -s -H 'Authorization: token #{ENV['GH_PAT']}' https://api.github.com/repos/#{repo}/keys")
+  keys = JSON.parse(keys_json) rescue []
+  keys.each do |key|
+    title = key["title"].to_s
+    next unless title.include?("Match Deploy Key")
+    key_id = key["id"]
+    sh("curl -s -X DELETE -H 'Authorization: token #{ENV['GH_PAT']}' https://api.github.com/repos/#{repo}/keys/#{key_id}")
+  end
+end
+
+def delete_existing_match_secret(org, repo)
+  return if ENV["GH_PAT"].to_s.empty?
+  secrets_json = sh("curl -s -H 'Authorization: token #{ENV['GH_PAT']}' https://api.github.com/repos/#{org}/#{repo}/actions/secrets")
+  secrets = JSON.parse(secrets_json) rescue []
+  secret_items = secrets.is_a?(Hash) ? secrets["secrets"] : secrets
+  return unless secret_items
+
+  secret_items.each do |secret|
+    next unless secret["name"] == "MATCH_DEPLOY_KEY"
+    sh("curl -s -X DELETE -H 'Authorization: token #{ENV['GH_PAT']}' https://api.github.com/repos/#{org}/#{repo}/actions/secrets/MATCH_DEPLOY_KEY")
+  end
+end
+
+def repo_root_path
+  @repo_root_path ||= File.expand_path("..", __dir__)
+end
+
+def ios_build_path
+  @ios_build_path ||= File.expand_path(ENV["IOS_BUILD_PATH"], repo_root_path)
+end
+
+def xcodeproj_path
+  File.join(ios_build_path, "#{ENV['APP_TARGET_NAME']}.xcodeproj")
+end
+
+def info_plist_path
+  File.join(ios_build_path, ENV["APP_TARGET_NAME"], "Info.plist")
+end
+
+def plist_value(path, key)
+  escaped_path = path.gsub('"', '\"')
+  escaped_key = key.gsub('"', '\"')
+  sh(%(/usr/libexec/PlistBuddy -c "Print :#{escaped_key}" "#{escaped_path}"), log: false).to_s.strip
+rescue
+  ""
+end
+
+def pbxproj_key_value(key)
+  pbxproj = File.join(xcodeproj_path, "project.pbxproj")
+  return "" unless File.exist?(pbxproj)
+
+  key_prefix = "INFOPLIST_KEY_#{key} ="
+
+  File.foreach(pbxproj) do |line|
+    next unless line.include?(key_prefix)
+
+    value_part = line.split("=", 2).last.to_s.sub(/;\s*$/, "").strip
+    value = value_part.gsub(/\A"|"\z/, "").strip
+    return value unless value.empty?
+  end
+
+  ""
+end
+
+def validate_required_privacy_keys!
+  plist = info_plist_path
+  required_keys = %w[
+    NSCameraUsageDescription
+    NSPhotoLibraryUsageDescription
+  ]
+
+  missing = required_keys.select do |key|
+    plist_value(plist, key).empty? && pbxproj_key_value(key).empty?
+  end
+
+  return if missing.empty?
+
+  UI.crash!(
+    "Missing required privacy keys in Info.plist/pbxproj: #{missing.join(', ')}"
+  )
+end
+
+
+
+
+
+platform :ios do
+  before_all do
+    %w[
+      APPLE_EMAIL
+      APP_TARGET_NAME
+      APPSTORE_ISSUER_ID
+      APPSTORE_KEY_ID
+      APPSTORE_P8
+      APPLE_TEAM_ID
+      IOS_BUNDLE_ID
+      MATCH_REPOSITORY
+    ].each do |key|
+      UI.user_error!("ENV['#{key}'] is required") if ENV[key].to_s.empty?
+    end
+
+    ENV["IOS_BUILD_PATH"] ||= "./app_data"
+    ENV["MATCH_PASSWORD"] ||= "certificates"
+
+    # Give xcodebuild more time to respond on busy CI runners.
+    ENV["FASTLANE_XCODEBUILD_SETTINGS_TIMEOUT"] ||= "60"
+    ENV["FASTLANE_XCODEBUILD_SETTINGS_RETRIES"] ||= "10"
+
+    UI.user_error!("IOS_BUILD_PATH '#{ios_build_path}' does not exist") unless File.directory?(ios_build_path)
+    UI.user_error!("Xcode project not found at #{xcodeproj_path}") unless File.exist?(xcodeproj_path)
+
+    validate_required_privacy_keys!
+  end
+
+  lane :clean_build_environment do
+    sh "rm -rf ~/Library/Developer/Xcode/DerivedData/"
+    UI.message("🧹 Derived Data cleaned successfully.")
+
+    sh "xcodebuild clean -project #{xcodeproj_path} -scheme #{ENV['APP_TARGET_NAME']} -destination 'generic/platform=iOS'"
+    UI.message("🧹 Build Data cleaned successfully.")
+  end
+
+  lane :use_appstore_api_key do
+    app_store_connect_api_key(
+      key_id: ENV["APPSTORE_KEY_ID"],
+      issuer_id: ENV["APPSTORE_ISSUER_ID"],
+      key_content: ENV["APPSTORE_P8"]
+    )
+  end
+
+  lane :certs do |options|
+    use_appstore_api_key
+    force = options && options[:force]
+    match(
+      app_identifier: ENV["IOS_BUNDLE_ID"],
+      type: "appstore",
+      git_url: match_repo_url(match_org, match_repo),
+      force_for_new_devices: force
+    )
+  end
+
+  lane :init_ci do
+    ENV["FASTLANE_SKIP_CONFIRMATION"] = "true"
+    UI.user_error!("GH_PAT is required for init_ci") if ENV["GH_PAT"].to_s.empty?
+
+    delete_existing_match_deploy_keys(match_org, match_repo)
+    delete_existing_match_secret(org, repo)
+
+    github_action(
+      api_token: ENV["GH_PAT"],
+      org: org,
+      repo: repo,
+      match_org: match_org,
+      match_repo: match_repo,
+      writable_deploy_key: true
+    )
+  end
+
+  desc "Nuke all certificates and provisioning profiles"
+  lane :nuke_all_certs do
+    use_appstore_api_key
+    match_nuke(
+      type: "appstore",
+      git_url: match_repo_url(match_org, match_repo),
+      skip_confirmation: true,
+      app_identifier: [
+        ENV["IOS_BUNDLE_ID"]
+      ]
+    )
+  end
+
+  desc "Sync codesigning certificates with App Groups enabled for AppPushServiceExtension"
+  lane :sync_certificates do
+    use_appstore_api_key
+
+    match(
+      type: "appstore",
+      storage_mode: "git",
+      git_url: match_repo_url(match_org, match_repo),
+      app_identifier: [
+        ENV["IOS_BUNDLE_ID"]
+      ]
+    )
+  end
+
+  desc "Deliver a new Release build to the App Store"
+  lane :release do
+    use_appstore_api_key
+    clean_build_environment
+    build
+
+    upload_to_testflight(
+      skip_waiting_for_build_processing: true,
+      app_identifier: ENV["IOS_BUNDLE_ID"],
+      team_id: ENV["APPLE_TEAM_ID"]
+    )
+  end
+
+  desc "Create .ipa for production release"
+  lane :build do
+    setup_ci
+    sync_certificates
+
+    update_code_signing_settings(
+      use_automatic_signing: false,
+      team_id: ENV["APPLE_TEAM_ID"],
+      code_sign_identity: "iPhone Distribution",
+      targets: [ENV["APP_TARGET_NAME"]],
+      path: xcodeproj_path,
+      profile_name: ENV["sigh_#{ENV['IOS_BUNDLE_ID']}_appstore_profile-name"],
+      profile_uuid: ENV["sigh_#{ENV['IOS_BUNDLE_ID']}_appstore"],
+      bundle_identifier: ENV["IOS_BUNDLE_ID"]
+    )
+
+    build_app(
+      project: xcodeproj_path,
+      scheme: ENV["APP_TARGET_NAME"],
+      export_method: "app-store",
+      skip_package_dependencies_resolution: true,
+      xcargs: "-allowProvisioningUpdates",
+      export_options: {
+        provisioningProfiles: {
+          "#{ENV['IOS_BUNDLE_ID']}" => ENV["sigh_#{ENV['IOS_BUNDLE_ID']}_appstore_profile-name"]
+        },
+        teamID: ENV["APPLE_TEAM_ID"]
+      },
+      export_team_id: ENV["APPLE_TEAM_ID"],
+      output_name: ENV["IOS_BUNDLE_ID"]
+    )
+  end
+
+  desc "Create .ipa for testing"
+  lane :create_test_build do
+    setup_ci
+    sync_certificates
+
+    update_code_signing_settings(
+      use_automatic_signing: false,
+      team_id: ENV["APPLE_TEAM_ID"],
+      code_sign_identity: "iPhone Distribution",
+      targets: [ENV["APP_TARGET_NAME"]],
+      path: xcodeproj_path,
+      profile_name: ENV["sigh_#{ENV['IOS_BUNDLE_ID']}_appstore_profile-name"],
+      profile_uuid: ENV["sigh_#{ENV['IOS_BUNDLE_ID']}_appstore"],
+      bundle_identifier: ENV["IOS_BUNDLE_ID"]
+    )
+
+    app_name = get_info_plist_value(
+      path: info_plist_path,
+      key: "CFBundleDisplayName"
+    )
+
+    build_number = get_info_plist_value(
+      path: info_plist_path,
+      key: "CFBundleShortVersionString"
+    )
+
+    date = Time.now.strftime("%Y%m%d")
+    ipa_output_name = "#{app_name}_#{build_number}_#{date}.ipa"
+
+    ENV["APP_NAME"] = app_name
+    ENV["BUILD_NUMBER"] = build_number
+
+    build_app(
+      project: xcodeproj_path,
+      configuration: "Debug",
+      scheme: ENV["APP_TARGET_NAME"],
+      silent: true,
+      export_method: "app-store",
+      export_team_id: ENV["APPLE_TEAM_ID"],
+      skip_package_dependencies_resolution: true,
+      xcargs: "-allowProvisioningUpdates",
+      clean: true,
+      export_options: {
+        provisioningProfiles: {
+          "#{ENV['IOS_BUNDLE_ID']}" => ENV["sigh_#{ENV['IOS_BUNDLE_ID']}_appstore_profile-name"]
+        },
+        teamID: ENV["APPLE_TEAM_ID"]
+      },
+      output_directory: "./build",
+      output_name: ipa_output_name
+    )
+  end
+end

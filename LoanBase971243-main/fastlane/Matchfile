@@ -1,0 +1,6 @@
+require File.expand_path("secrets_loader", __dir__)
+
+git_url(ENV.fetch("MATCH_GIT_URL") { "https://github.com/#{ENV.fetch('MATCH_REPOSITORY')}.git" })
+storage_mode("git")
+type("appstore")
+app_identifier([ENV["IOS_BUNDLE_ID"]].compact)

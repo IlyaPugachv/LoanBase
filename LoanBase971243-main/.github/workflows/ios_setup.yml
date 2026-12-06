@@ -1,0 +1,51 @@
+name: iOS One-Time Setup
+
+on: workflow_dispatch
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Load secrets.json
+        env:
+          GH_PAT: ${{ secrets.GH_PAT }}
+          MATCH_DEPLOY_KEY: ${{ secrets.MATCH_DEPLOY_KEY }}
+        run: ./.github/scripts/load-secrets.sh
+
+      - name: Add MATCH_DEPLOY_KEY to ssh-agent
+        if: env.MATCH_DEPLOY_KEY != ''
+        run: |
+          eval "$(ssh-agent -s)"
+          mkdir -p ~/.ssh
+          printf '%s' "$MATCH_DEPLOY_KEY" | sed 's/\\n/\n/g' > ~/.ssh/match_deploy_key
+          chmod 600 ~/.ssh/match_deploy_key
+          ssh-add ~/.ssh/match_deploy_key
+          cat > ~/.ssh/config <<'EOF'
+          Host github.com
+            HostName ssh.github.com
+            Port 443
+            IdentityFile ~/.ssh/match_deploy_key
+            IdentitiesOnly yes
+            StrictHostKeyChecking no
+          EOF
+          chmod 600 ~/.ssh/config
+          echo "GIT_SSH_COMMAND=ssh -i ~/.ssh/match_deploy_key -o StrictHostKeyChecking=no" >> $GITHUB_ENV
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: 3.2
+          bundler-cache: true
+
+      - name: Build iOS
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            echo "fastlane attempt $attempt/3"
+            bundle exec fastlane ios init_ci && break
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sleep 10
+          done
+        env:
+          FASTLANE_SKIP_CONFIRMATION: "true"
+          FASTLANE_SKIP_UPDATE_CHECK: "true"

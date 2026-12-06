@@ -1,0 +1,24 @@
+{
+  "periodLabel": "This Week",
+  "totalSpent": 412.5,
+  "ghostSpent": 455.0,
+  "savings": 42.5,
+  "categories": [
+    {"id": "groceries", "name": "Groceries", "icon": "cart", "spent": 120.0, "ghost": 140.0, "trend": "down", "risk": "low"},
+    {"id": "transport", "name": "Transport", "icon": "tram", "spent": 58.0, "ghost": 52.0, "trend": "up", "risk": "medium"},
+    {"id": "eating", "name": "Eating Out", "icon": "fork.knife", "spent": 96.0, "ghost": 110.0, "trend": "down", "risk": "low"},
+    {"id": "fun", "name": "Fun", "icon": "sparkles", "spent": 72.0, "ghost": 68.0, "trend": "up", "risk": "medium"},
+    {"id": "health", "name": "Health", "icon": "heart", "spent": 38.5, "ghost": 42.0, "trend": "down", "risk": "low"},
+    {"id": "home", "name": "Home", "icon": "house", "spent": 28.0, "ghost": 43.0, "trend": "down", "risk": "low"}
+  ],
+  "goals": [
+    {"id": "goal1", "title": "Weekend Free", "target": 80.0, "progress": 0.62, "reward": "Coffee upgrade"},
+    {"id": "goal2", "title": "Low-Transit Week", "target": 35.0, "progress": 0.45, "reward": "Playlist unlock"},
+    {"id": "goal3", "title": "Calm Evenings", "target": 60.0, "progress": 0.74, "reward": "Movie night"}
+  ],
+  "actions": [
+    {"id": "a1", "title": "Cook at home 2x", "detail": "Swap two lunches for home-made meals", "completed": false},
+    {"id": "a2", "title": "Walk short trips", "detail": "Replace rides under 1 km", "completed": true},
+    {"id": "a3", "title": "Set snack cap", "detail": "Limit quick bites to one per day", "completed": false}
+  ]
+}

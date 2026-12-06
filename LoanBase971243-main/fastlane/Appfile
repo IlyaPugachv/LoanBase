@@ -1,0 +1,11 @@
+require File.expand_path("secrets_loader", __dir__)
+
+for_platform :ios do
+  app_identifier(ENV['IOS_BUNDLE_ID'])
+
+  apple_dev_portal_id(ENV['APPLE_EMAIL'])
+  itunes_connect_id(ENV['APPLE_EMAIL'])
+
+  team_id(ENV['APPLE_TEAM_ID'])
+  itc_team_id(ENV['APPLE_TEAM_ID'])
+end
