@@ -41,7 +41,7 @@ struct PlanView: View {
                                     GhostCard {
                                         HStack(spacing: Spacing.m) {
                                             Image(systemName: limit.icon)
-                                                .foregroundStyle(Color.accentPrimary)
+                                                .foregroundStyle(Color.accentColor)
                                             VStack(alignment: .leading, spacing: Spacing.xs) {
                                                 Text(limit.name)
                                                     .textStyle(.body)

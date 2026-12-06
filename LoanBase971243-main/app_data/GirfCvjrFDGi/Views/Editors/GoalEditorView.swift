@@ -33,7 +33,7 @@ struct GoalEditorView: View {
                                 .textStyle(.caption)
                                 .foregroundStyle(Color.textOnSecondary)
                             Slider(value: $progress, in: 0...1, step: 0.05)
-                                .tint(Color.accentPrimary)
+                                .tint(Color.accentColor)
                             Text("\(Int(progress * 100))%")
                                 .textStyle(.caption)
                                 .foregroundStyle(Color.textOnSecondary)

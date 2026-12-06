@@ -14,11 +14,13 @@ struct CategoryCardView: View {
     var body: some View {
         GhostCard {
             VStack(alignment: .leading, spacing: Spacing.s) {
-                HStack {
+                HStack(spacing: Spacing.xs) {
                     Image(systemName: category.icon)
-                        .foregroundStyle(Color.accentPrimary)
-                    Spacer(minLength: Spacing.s)
+                        .foregroundStyle(Color.accentColor)
+                    Spacer(minLength: 0)
                     StatusBadge(title: trendLabel)
+                        .minimumScaleFactor(0.8)
+                        .lineLimit(1)
                 }
                 Text(category.name)
                     .textStyle(.body)

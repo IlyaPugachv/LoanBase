@@ -28,7 +28,7 @@ struct TimelineRowView: View {
                     Text(event.title)
                         .textStyle(.body)
                         .foregroundStyle(Color.textOnSecondary)
-                    Text("\(event.category) · \(formattedTime)")
+                    Text("\(event.category) · \(Self.timeFormatter.string(from: event.time))")
                         .textStyle(.caption)
                         .foregroundStyle(Color.textOnSecondary)
                     HStack {
@@ -43,10 +43,10 @@ struct TimelineRowView: View {
         }
     }
 
-    private var formattedTime: String {
+    private static let timeFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.dateStyle = .medium
         formatter.timeStyle = .short
-        return formatter.string(from: event.time)
-    }
+        return formatter
+    }()
 }

@@ -42,7 +42,7 @@ struct GoalsView: View {
                                                 .foregroundStyle(Color.textOnAccent)
                                                 .frame(height: LayoutConstants.buttonHeight)
                                                 .frame(maxWidth: .infinity)
-                                                .background(Color.accentPrimary)
+                                                .background(Color.actionFill)
                                                 .cornerRadius(LayoutConstants.pillCornerRadius)
                                         }
                                         .accessibilityIdentifier("pin_goal_\(goal.id)")

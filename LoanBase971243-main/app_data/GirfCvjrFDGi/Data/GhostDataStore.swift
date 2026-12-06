@@ -34,10 +34,15 @@ final class GhostDataStore: ObservableObject {
             let raceResult = await race
             let timelineResult = await timeline
 
+            guard self.demoEnabled else { return }
             apply(summaryResult, to: &summaryState)
             apply(raceResult, to: &raceState)
             apply(timelineResult, to: &timelineState)
             ghostReferenceState = summaryState
+            if let periods = raceState.data?.periods,
+               !periods.contains(where: { $0.id == selectedPeriodID }) {
+                selectedPeriodID = periods.first?.id ?? ""
+            }
 
             if case let .loaded(payload) = summaryState {
                 planLimits = payload.categories.map {
@@ -48,6 +53,7 @@ final class GhostDataStore: ObservableObject {
             userData = userDataService.load()
             applyLocalData()
             let ghostResult = await dataService.loadSummary(demoEnabled: false)
+            guard !self.demoEnabled else { return }
             apply(ghostResult, to: &ghostReferenceState)
         }
     }
@@ -147,15 +153,25 @@ final class GhostDataStore: ObservableObject {
     }
 
     func updateTimelineEvent(_ event: TimelineEvent) {
-        updateUserDataIfNeeded { data in
-            guard let index = data.timelineEvents.firstIndex(where: { $0.id == event.id }) else { return }
-            data.timelineEvents[index] = event
+        modifyTimelineEvents { events in
+            guard let index = events.firstIndex(where: { $0.id == event.id }) else { return }
+            events[index] = event
         }
     }
 
     func deleteTimelineEvent(id: String) {
-        updateUserDataIfNeeded { data in
-            data.timelineEvents.removeAll { $0.id == id }
+        modifyTimelineEvents { events in
+            events.removeAll { $0.id == id }
+        }
+    }
+
+    private func modifyTimelineEvents(_ update: (inout [TimelineEvent]) -> Void) {
+        if demoEnabled {
+            guard var events = timelineState.data?.events else { return }
+            update(&events)
+            timelineState = .loaded(TimelinePayload(events: events))
+        } else {
+            updateUserDataIfNeeded { update(&$0.timelineEvents) }
         }
     }
 
@@ -264,6 +280,7 @@ final class GhostDataStore: ObservableObject {
 
     private func updateUserDataIfNeeded(_ update: (inout UserData) -> Void) {
         if demoEnabled {
+            userData = userDataService.load()
             demoEnabled = false
         }
         update(&userData)

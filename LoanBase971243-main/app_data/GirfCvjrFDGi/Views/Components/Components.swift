@@ -26,7 +26,7 @@ struct SectionHeaderView: View {
                         .foregroundStyle(Color.textOnAccent)
                         .padding(.horizontal, Spacing.m)
                         .padding(.vertical, Spacing.s)
-                        .background(Color.accentPrimary)
+                        .background(Color.actionFill)
                         .cornerRadius(LayoutConstants.pillCornerRadius)
                 }
                 .frame(minHeight: LayoutConstants.buttonHeight)
@@ -68,7 +68,7 @@ struct PrimaryButton: View {
                 .foregroundStyle(Color.textOnAccent)
                 .frame(maxWidth: .infinity)
                 .frame(height: LayoutConstants.buttonHeight)
-                .background(Color.accentPrimary)
+                .background(Color.actionFill)
                 .cornerRadius(LayoutConstants.pillCornerRadius)
         }
     }
@@ -194,7 +194,11 @@ struct FormField: View {
             Text(title)
                 .textStyle(.caption)
                 .foregroundStyle(Color.textOnSecondary)
-            TextField(placeholder, text: $text)
+            TextField(
+                placeholder,
+                text: $text,
+                prompt: Text(placeholder).foregroundColor(.textOnSecondary.opacity(0.68))
+            )
                 .font(TextStyle.body.font)
                 .foregroundStyle(Color.textOnSecondary)
                 .padding(.horizontal, Spacing.m)

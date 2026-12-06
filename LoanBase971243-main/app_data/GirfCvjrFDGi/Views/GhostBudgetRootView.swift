@@ -40,7 +40,6 @@ struct GhostBudgetRootView: View {
                 Label("Settings", systemImage: "gearshape.fill")
             }
         }
-        .tint(.accentPrimary)
         .task {
             await store.loadAll(demoEnabled: store.demoEnabled)
         }

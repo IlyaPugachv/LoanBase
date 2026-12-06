@@ -21,6 +21,13 @@ struct TimelineEventEditorView: View {
         _impact = State(initialValue: existing?.impact ?? .neutral)
     }
 
+    private var parsedAmount: Double? {
+        let normalized = amount.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: ",", with: ".")
+        guard let value = Double(normalized), value.isFinite else { return nil }
+        return value
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.l) {
@@ -29,6 +36,12 @@ struct TimelineEventEditorView: View {
                         FormField(title: "Title", placeholder: "Coffee run", text: $title)
                         FormField(title: "Category", placeholder: "Food", text: $category)
                         FormField(title: "Amount ($)", placeholder: "5.50", text: $amount)
+                            .keyboardType(.numbersAndPunctuation)
+                        if !amount.isEmpty && parsedAmount == nil {
+                            Text("Enter a valid amount, such as 12.50 or 12,50.")
+                                .textStyle(.caption)
+                                .foregroundStyle(Color.warning)
+                        }
 
                         VStack(alignment: .leading, spacing: Spacing.xs) {
                             Text("Time")
@@ -36,7 +49,7 @@ struct TimelineEventEditorView: View {
                                 .foregroundStyle(Color.textOnSecondary)
                             DatePicker("", selection: $time, displayedComponents: [.date, .hourAndMinute])
                                 .datePickerStyle(.compact)
-                                .tint(Color.accentPrimary)
+                                .tint(Color.accentColor)
                                 .foregroundStyle(Color.textOnSecondary)
                         }
 
@@ -58,17 +71,20 @@ struct TimelineEventEditorView: View {
                 }
 
                 PrimaryButton(title: existing == nil ? "Create event" : "Save changes") {
+                    guard let parsedAmount else { return }
                     let event = TimelineEvent(
                         id: existing?.id ?? UUID().uuidString,
                         title: title.isEmpty ? "Untitled" : title,
                         category: category.isEmpty ? "General" : category,
-                        amount: Double(amount) ?? 0,
+                        amount: parsedAmount,
                         time: time,
                         impact: impact
                     )
                     onSave(event)
                     dismiss()
                 }
+                .disabled(parsedAmount == nil)
+                .opacity(parsedAmount == nil ? 0.6 : 1)
                 .accessibilityIdentifier(existing == nil ? "timeline_create" : "timeline_save")
             }
             .padding(Spacing.l)

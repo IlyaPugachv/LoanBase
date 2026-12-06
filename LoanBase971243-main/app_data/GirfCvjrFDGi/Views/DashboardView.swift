@@ -215,7 +215,7 @@ struct DashboardView: View {
             }
             Spacer(minLength: Spacing.s)
             Image(systemName: "plus.circle.fill")
-                .foregroundStyle(Color.accentPrimary)
+                .foregroundStyle(Color.accentColor)
         }
         .padding(Spacing.m)
         .background(Color.surfaceTertiary)

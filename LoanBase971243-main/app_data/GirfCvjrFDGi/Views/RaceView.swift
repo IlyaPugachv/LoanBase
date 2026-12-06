@@ -63,7 +63,7 @@ struct RaceView: View {
                                                     .foregroundStyle(Color.textOnAccent)
                                                     .padding(.horizontal, Spacing.s)
                                                     .padding(.vertical, Spacing.xs)
-                                                    .background(Color.accentPrimary)
+                                                    .background(Color.actionFill)
                                                     .cornerRadius(LayoutConstants.pillCornerRadius)
                                             }
                                             .accessibilityIdentifier("race_period_edit_\(period.id)")
