@@ -11,11 +11,12 @@ final class DashboardViewTests: XCTestCase {
         let dashboard = DashboardView(store: store)
         let view = NavigationStack { dashboard }
         let tapExp = dashboard.inspection.inspect { view in
-            let inspected = try view.inspect()
-            let button = try inspected.find(ViewType.Button.self) { try $0.accessibilityIdentifier() == "section_header_action_Goals" }
-            try button.tap()
-            let dashboardView = try inspected.view(DashboardView.self)
-            XCTAssertTrue(try dashboardView.actualView().showGoals)
+            let sections = try view.inspect().find(ViewType.VStack.self)
+            let headers = sections.indices.compactMap { try? sections.view(SectionHeaderView.self, $0) }
+            let goals = try XCTUnwrap(headers.first { try $0.actualView().title == "Goals" })
+            XCTAssertFalse(view.showGoals)
+            try goals.find(button: "View").tap()
+            XCTAssertTrue(view.showGoals)
         }
         ViewHosting.host(view: view)
         defer { ViewHosting.expel() }

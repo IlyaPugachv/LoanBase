@@ -9,15 +9,11 @@ final class ActionPlanViewTests: XCTestCase {
         store.setSummaryState(.loaded(TestDataFactory.summary()))
         let view = ActionPlanView(store: store)
         let exp = view.inspection.inspect { view in
-            let inspected = try view.inspect()
-            let initialText = try inspected.find(ViewType.Text.self) { try $0.string() == "33% done" }
-            XCTAssertNotNil(initialText)
-
-            let toggle = try inspected.find(ViewType.Toggle.self) { try $0.accessibilityIdentifier() == "action_step_a1" }
+            XCTAssertNoThrow(try view.inspect().find(text: "33% done"))
+            let toggle = try view.inspect().find(ViewType.Toggle.self, containing: "Cook at home 2x")
+            XCTAssertFalse(try toggle.isOn())
             try toggle.tap()
-
-            let updatedText = try inspected.find(ViewType.Text.self) { try $0.string() == "66% done" }
-            XCTAssertNotNil(updatedText)
+            XCTAssertNoThrow(try view.inspect().find(text: "66% done"))
         }
         ViewHosting.host(view: view)
         defer { ViewHosting.expel() }

@@ -9,11 +9,10 @@ final class GoalsViewTests: XCTestCase {
         store.setSummaryState(.loaded(TestDataFactory.summary()))
         let view = GoalsView(store: store)
         let exp = view.inspection.inspect { view in
-            let inspected = try view.inspect()
-            let button = try inspected.find(ViewType.Button.self) { try $0.accessibilityIdentifier() == "pin_goal_goal1" }
-            try button.tap()
-            let pinnedText = try inspected.find(ViewType.Text.self) { try $0.string() == "Pinned" }
-            XCTAssertNotNil(pinnedText)
+            let goal = try view.inspect().find(ViewType.HStack.self, containing: "Weekend Free")
+            try goal.find(button: "Pin goal").tap()
+            let updatedGoal = try view.inspect().find(ViewType.HStack.self, containing: "Weekend Free")
+            XCTAssertNoThrow(try updatedGoal.find(button: "Pinned"))
         }
         ViewHosting.host(view: view)
         defer { ViewHosting.expel() }
